@@ -14,6 +14,7 @@ const path = require('path');
 const os = require('os');
 const http = require('http');
 const { spawnSync } = require('child_process');
+const zlib = require('zlib');
 
 const { SignatureDatabase } = require('../engine/signatures');
 const { RealtimeGuard } = require('../engine/realtime');
@@ -564,6 +565,70 @@ async function testCliAndIntegration() {
   console.log('[PASS] 8. CLI scanner (exit codes/JSON) + Windows integration builders verified');
 }
 
+function buildDeflatedZip(entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const comp = zlib.deflateRawSync(data);
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    const cd = Buffer.alloc(46 + nameBuf.length);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(8, 10); // deflate
+    cd.writeUInt32LE(comp.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    nameBuf.copy(cd, 46);
+    locals.push(local, comp);
+    centrals.push(cd);
+    offset += local.length + comp.length;
+  }
+  const cdBuf = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cdBuf, eocd]);
+}
+
+async function testSelfExclusion() {
+  const db = new SignatureDatabase();
+  const selfPack = fs.readFileSync(path.join(__dirname, '..', 'data', 'threat_intel', 'starter_family_strings.json'));
+  const cleanZip = path.join(TMP, 'self_pack_own.zip');
+  fs.writeFileSync(cleanZip, buildDeflatedZip([
+    { name: 'data/threat_intel/starter_family_strings.json', data: selfPack },
+  ]));
+  const rClean = await scanFileOnDisk(cleanZip, db, { skipAuditLog: true });
+  assert.strictEqual(
+    rClean.status,
+    'clean',
+    `Hash-pinned own signature pack inside ZIP must be self-excluded, got: ${JSON.stringify((rClean.findings || []).map((f) => f.name))}`
+  );
+
+  // Same entry name, different bytes (EICAR appended) -> hash no longer matches -> must be detected
+  const eicar = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+  const tamperedZip = path.join(TMP, 'self_pack_tampered.zip');
+  fs.writeFileSync(tamperedZip, buildDeflatedZip([
+    { name: 'data/threat_intel/starter_family_strings.json', data: Buffer.concat([selfPack, Buffer.from(`\n${eicar}`)]) },
+  ]));
+  const rBad = await scanFileOnDisk(tamperedZip, db, { skipAuditLog: true });
+  assert.strictEqual(rBad.status, 'infected', 'tampered entry with same project path must still be detected');
+  console.log('[PASS] 9. Hash-pinned self-exclusion verified (own pack skipped, tampered lookalike detected)');
+}
+
 async function testServerEndpoints() {
   const { server, realtimeGuard } = require('../server.js');
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -615,6 +680,7 @@ async function testServerEndpoints() {
   await testX64SseUnpack();
   await testX64SyscallsAndSsse3();
   await testCliAndIntegration();
+  await testSelfExclusion();
   await testServerEndpoints();
   console.log('\nALL REALTIME / INTEL / ENDPOINT EXTRAS PASSED!');
   fs.rmSync(TMP, { recursive: true, force: true });

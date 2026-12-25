@@ -1,6 +1,6 @@
 {
   "name": "aegisguard-antivirus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AegisGuard Antivirus - High-speed streaming antivirus with Aho-Corasick multi-pattern engine, PE & archive deep analysis, heuristics, and modern real-time UI.",
   "main": "server.js",
   "scripts": {

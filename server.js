@@ -197,7 +197,7 @@ function startNewScanJob({ targets, mode = 'full', label }) {
     mode: mode === 'turbo' ? 'turbo' : 'full',
     sigDb,
     whitelist: store,
-    excludedDirs: [store.getQuarantineDir()],
+    excludedDirs: [store.getQuarantineDir(), __dirname],
   });
 
   activeJob = job;
@@ -317,7 +317,7 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, {
       engine: {
         name: 'AegisGuard Engine',
-        version: '1.0.0',
+        version: '1.0.1',
         dbVersion: sigSummary.version,
         totalHashes: sigSummary.totalHashes,
         totalSignatures: sigSummary.totalSignatures,
@@ -775,7 +775,7 @@ if (require.main === module) {
   server.listen(PORT, HOST, () => {
     console.log('');
     console.log('  ╔══════════════════════════════════════════════════════════╗');
-    console.log('  ║              AEGISGUARD ANTIVIRUS v1.0.0                 ║');
+    console.log('  ║              AEGISGUARD ANTIVIRUS v1.0.1                 ║');
     console.log('  ╠══════════════════════════════════════════════════════════╣');
     console.log(`  ║  Interface Web:  http://${HOST}:${PORT}                    ║`);
     console.log(`  ║  Assinaturas:    ${String(sigDb.getSummary().totalSignatures).padEnd(4)} padrões DFA (${sigDb.getSummary().dfaStates} estados)       ║`);

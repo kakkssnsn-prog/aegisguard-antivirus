@@ -1,8 +1,32 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const { extractDexStringTable, analyzeJSONValues } = require('./formatAnalyzers');
+
+const SELF_EXCLUDE_PATH = path.join(__dirname, '..', 'data', 'self_exclude.json');
+let selfExcludeHashes = null;
+
+/**
+ * SHA-256 allowlist of AegisGuard's own distributed files (hash-pinned self-exclusion).
+ * A ZIP entry is skipped for inner signature scanning only when its bytes match one of
+ * these hashes exactly, so a package cannot hide malware under a project file name.
+ */
+function getSelfExcludeHashes() {
+  if (selfExcludeHashes) return selfExcludeHashes;
+  selfExcludeHashes = new Set();
+  try {
+    const raw = JSON.parse(fs.readFileSync(SELF_EXCLUDE_PATH, 'utf8'));
+    if (raw && raw.files && typeof raw.files === 'object') {
+      for (const hash of Object.keys(raw.files)) selfExcludeHashes.add(hash.toLowerCase());
+    }
+  } catch {
+    // manifest absent or unreadable: no self-exclusion
+  }
+  return selfExcludeHashes;
+}
 
 const EOCD_SIG = 0x06054b50;
 const CD_SIG = 0x02014b50;
@@ -180,71 +204,75 @@ function analyzeZipArchive(fd, fileSize, patternEngine) {
 
             if (innerBuf && innerBuf.length > 0) {
               extractedBytesBudget -= innerBuf.length;
+              const entrySha256 = crypto.createHash('sha256').update(innerBuf).digest('hex');
+              const isOwnDistributionFile = getSelfExcludeHashes().has(entrySha256);
 
-              // Java JAR .class bytecode magic (CA FE BA BE) recognition
-              if (lowerName.endsWith('.class') && innerBuf.length >= 4 &&
-                  innerBuf[0] === 0xca && innerBuf[1] === 0xfe && innerBuf[2] === 0xba && innerBuf[3] === 0xbe) {
-                hasJavaClass = true;
-              }
-
-              // XPI / Browser Extension manifest.json (scans plaintext + Base64/Hex inside JSON values!)
-              if (lowerName.endsWith('.json') && innerBuf.length <= 262144) {
-                const jRes = analyzeJSONValues(name, innerBuf, patternEngine);
-                for (const jf of jRes.findings) findings.push(jf);
-              }
-
-              // Android APK Manifest & DEX String Table Inspection
-              if (name === 'AndroidManifest.xml' || lowerName.endsWith('.dex')) {
-                isAndroidApk = true;
-                const innerStr = innerBuf.toString('latin1') + '\n' + innerBuf.toString('utf16le');
-                for (const perm of [
-                  'BIND_ACCESSIBILITY_SERVICE', 'READ_SMS', 'SEND_SMS', 'RECEIVE_SMS',
-                  'SYSTEM_ALERT_WINDOW', 'REQUEST_INSTALL_PACKAGES', 'READ_CONTACTS',
-                  'RECORD_AUDIO', 'DexClassLoader', 'getDeviceId',
-                ]) {
-                  if (innerStr.includes(perm)) apkDangerousPerms.add(perm);
+              if (!isOwnDistributionFile) {
+                // Java JAR .class bytecode magic (CA FE BA BE) recognition
+                if (lowerName.endsWith('.class') && innerBuf.length >= 4 &&
+                    innerBuf[0] === 0xca && innerBuf[1] === 0xfe && innerBuf[2] === 0xba && innerBuf[3] === 0xbe) {
+                  hasJavaClass = true;
                 }
 
-                // Parse DEX string_ids table explicitly and scan every extracted DEX string
-                if (lowerName.endsWith('.dex')) {
-                  const dexStrings = extractDexStringTable(innerBuf);
-                  if (dexStrings.length > 0) {
-                    const joined = Buffer.from(dexStrings.join('\n'), 'utf8');
-                    const dSess = patternEngine.createSession();
-                    patternEngine.scanChunk(
-                      dSess,
-                      joined,
-                      joined.length,
-                      dataOff,
-                      (meta, matchOffset) => {
-                        findings.push({
-                          id: `${meta.id}-DEX-STR`,
-                          name: `${meta.name} (DEX String Table em ${name})`,
-                          category: meta.category,
-                          severity: meta.severity,
-                          score: meta.score,
-                          offset: matchOffset,
-                          description: `[String table do arquivo DEX "${name}"] ${meta.description}`,
-                        });
-                      },
-                      { isScriptOrText: true, isBinary: true }
-                    );
+                // XPI / Browser Extension manifest.json (scans plaintext + Base64/Hex inside JSON values!)
+                if (lowerName.endsWith('.json') && innerBuf.length <= 262144) {
+                  const jRes = analyzeJSONValues(name, innerBuf, patternEngine);
+                  for (const jf of jRes.findings) findings.push(jf);
+                }
+
+                // Android APK Manifest & DEX String Table Inspection
+                if (name === 'AndroidManifest.xml' || lowerName.endsWith('.dex')) {
+                  isAndroidApk = true;
+                  const innerStr = innerBuf.toString('latin1') + '\n' + innerBuf.toString('utf16le');
+                  for (const perm of [
+                    'BIND_ACCESSIBILITY_SERVICE', 'READ_SMS', 'SEND_SMS', 'RECEIVE_SMS',
+                    'SYSTEM_ALERT_WINDOW', 'REQUEST_INSTALL_PACKAGES', 'READ_CONTACTS',
+                    'RECORD_AUDIO', 'DexClassLoader', 'getDeviceId',
+                  ]) {
+                    if (innerStr.includes(perm)) apkDangerousPerms.add(perm);
+                  }
+
+                  // Parse DEX string_ids table explicitly and scan every extracted DEX string
+                  if (lowerName.endsWith('.dex')) {
+                    const dexStrings = extractDexStringTable(innerBuf);
+                    if (dexStrings.length > 0) {
+                      const joined = Buffer.from(dexStrings.join('\n'), 'utf8');
+                      const dSess = patternEngine.createSession();
+                      patternEngine.scanChunk(
+                        dSess,
+                        joined,
+                        joined.length,
+                        dataOff,
+                        (meta, matchOffset) => {
+                          findings.push({
+                            id: `${meta.id}-DEX-STR`,
+                            name: `${meta.name} (DEX String Table em ${name})`,
+                            category: meta.category,
+                            severity: meta.severity,
+                            score: meta.score,
+                            offset: matchOffset,
+                            description: `[String table do arquivo DEX "${name}"] ${meta.description}`,
+                          });
+                        },
+                        { isScriptOrText: true, isBinary: true }
+                      );
+                    }
                   }
                 }
-              }
 
-              const sess = patternEngine.createSession();
-              patternEngine.scanChunk(sess, innerBuf, innerBuf.length, 0, (meta, matchOffset) => {
-                findings.push({
-                  id: `${meta.id}-INNER`,
-                  name: `${meta.name} (em ${name})`,
-                  category: meta.category,
-                  severity: meta.severity,
-                  score: meta.score,
-                  offset: dataOff + matchOffset,
-                  description: `[Dentro do arquivo "${name}"] ${meta.description}`,
-                });
-              }, { isScriptOrText: true, isBinary: true });
+                const sess = patternEngine.createSession();
+                patternEngine.scanChunk(sess, innerBuf, innerBuf.length, 0, (meta, matchOffset) => {
+                  findings.push({
+                    id: `${meta.id}-INNER`,
+                    name: `${meta.name} (em ${name})`,
+                    category: meta.category,
+                    severity: meta.severity,
+                    score: meta.score,
+                    offset: dataOff + matchOffset,
+                    description: `[Dentro do arquivo "${name}"] ${meta.description}`,
+                  });
+                }, { isScriptOrText: true, isBinary: true });
+              }
             }
           }
         }

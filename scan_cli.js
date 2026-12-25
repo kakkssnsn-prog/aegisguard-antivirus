@@ -55,7 +55,7 @@ async function main() {
   for (const target of resolvedTargets) {
     const st = fs.statSync(target);
     if (st.isDirectory()) {
-      const collected = await collectFiles([target], [store.getQuarantineDir()]);
+      const collected = await collectFiles([target], [store.getQuarantineDir(), __dirname]);
       files.push(...collected.files.map((f) => f.path));
     } else if (st.isFile()) {
       files.push(target);

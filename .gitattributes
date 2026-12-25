@@ -1,0 +1,3 @@
+# Store and export files byte-for-byte (LF), so release archives match the
+# hash-pinned self-exclusion manifest (data/self_exclude.json).
+* -text
