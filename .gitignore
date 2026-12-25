@@ -1,0 +1,23 @@
+node_modules/
+
+# Runtime state / user data
+quarantine/
+test_samples/
+data/audit.jsonl
+data/history.json
+data/quarantine.json
+data/realtime.json
+data/schedule.json
+data/feed_report.json
+data/custom_rules.json
+data/feeds.json
+
+# Generated feed packs and launcher (regenerated locally)
+data/threat_intel/_auto_*.json
+data/threat_intel/_auto_*.txt
+data/threat_intel/_auto_*.yar
+Iniciar_AegisAV_oculto.vbs
+
+# Logs
+*.log
+npm-debug.log*

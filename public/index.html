@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisGuard Antivirus — Proteção Streaming de Alta Velocidade</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-theme-state="idle">
+  <div class="bg-grid"></div>
+  <div class="bg-glow" id="ambientGlow"></div>
+
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 36 36" fill="none">
+            <path d="M18 3L5 8.5V17.5C5 25.3 10.6 31.8 18 34C25.4 31.8 31 25.3 31 17.5V8.5L18 3Z" stroke="url(#g1)" stroke-width="2.4" fill="rgba(0,229,255,0.09)"/>
+            <path d="M13 18.2L16.6 21.8L23.5 14.5" stroke="#00e5ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="g1" x1="5" y1="3" x2="31" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#00e5ff"/>
+                <stop offset="1" stop-color="#3b82f6"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">AegisGuard</div>
+          <div class="brand-sub">Streaming AV Engine</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Painel</span>
+        </button>
+        <button class="nav-item" data-view="scanner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/><path d="M12 3v2M21 12h-2M12 21v-2M3 12h2"/></svg>
+          <span>Verificação</span>
+          <span class="nav-pill hidden" id="navScanPulse">ATIVO</span>
+        </button>
+        <button class="nav-item" data-view="quarantine">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>
+          <span>Quarentena</span>
+          <span class="nav-badge" id="navQuarantineCount">0</span>
+        </button>
+        <button class="nav-item" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+          <span>Histórico</span>
+        </button>
+        <button class="nav-item" data-view="rules">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+          <span>Regras & Lab</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="engine-pill">
+          <span class="pulse-dot online" id="sseDot"></span>
+          <div class="engine-pill-text">
+            <div class="engine-pill-title">Motor Aho-Corasick</div>
+            <div class="engine-pill-sub" id="sidebarEngineMeta">Carregando base...</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div>
+          <h1 class="page-title" id="pageTitle">Painel de Proteção</h1>
+          <p class="page-subtitle" id="pageSubtitle">Análise em streaming O(1) RAM para arquivos de qualquer tamanho</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="mode-toggle" title="Modo de análise para arquivos muito grandes">
+            <button class="mode-btn active" data-mode="full" id="modeFullBtn">Completo 100%</button>
+            <button class="mode-btn" data-mode="turbo" id="modeTurboBtn">Turbo &gt;128MB</button>
+          </div>
+          <button class="btn btn-primary" id="topQuickScanBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Verificação Rápida
+          </button>
+        </div>
+      </header>
+
+      <!-- ===================== VIEW: DASHBOARD ===================== -->
+      <section class="view active" id="view-dashboard">
+        <!-- Hero Status Card -->
+        <div class="hero-card" id="heroCard">
+          <div class="hero-visual">
+            <div class="radar-ring" id="heroRadar">
+              <svg class="progress-svg" viewBox="0 0 160 160">
+                <circle class="ring-track" cx="80" cy="80" r="68"/>
+                <circle class="ring-fill" id="heroRingFill" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="427.26"/>
+              </svg>
+              <div class="radar-sweep"></div>
+              <div class="radar-center">
+                <div class="shield-icon" id="heroShieldIcon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+                </div>
+                <div class="radar-pct hidden" id="heroPct">0%</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-info">
+            <div class="status-tag safe" id="heroStatusTag">SISTEMA PROTEGIDO</div>
+            <h2 class="hero-title" id="heroTitle">Pronto para analisar qualquer arquivo</h2>
+            <p class="hero-desc" id="heroDesc">
+              Motor streaming de 8 camadas com C++ SIMD + Aho-Corasick, Data-Flow de consumo, Opcodes/Syscalls, Criptoanálise XOR/Delta/Transposição, Multi-Plataforma (PE/ELF/Mach-O/APK/Office/Supply-Chain) e Micro-Entropia em memória constante.
+            </p>
+            <div class="layers-strip">
+              <span class="layer-chip">SHA-256 &amp; Hash DB</span>
+              <span class="layer-chip">SIMD + Aho-Corasick</span>
+              <span class="layer-chip">Data-Flow Consumo</span>
+              <span class="layer-chip">Opcodes &amp; Syscalls</span>
+              <span class="layer-chip">XOR / Delta / Bit-Transp.</span>
+              <span class="layer-chip">PE / ELF / Mach-O / APK</span>
+              <span class="layer-chip">Office / PDF / Supply-Chain</span>
+              <span class="layer-chip">Micro-Entropia</span>
+            </div>
+            <div class="hero-actions" style="margin-top:16px;">
+              <button class="btn btn-primary" id="dashPickFileBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Verificar Arquivo
+              </button>
+              <button class="btn btn-secondary" id="dashPickFolderBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+                Verificar Pasta
+              </button>
+              <button class="btn btn-ghost" id="dashOpenExplorerBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Explorador de Disco
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Drag & Drop Zone -->
+        <div class="dropzone" id="dashDropzone">
+          <input type="file" id="hiddenFileInput" multiple class="hidden" />
+          <div class="dropzone-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dropzone-text">
+            <strong>Arraste e solte qualquer arquivo aqui</strong> para verificação instantânea em streaming
+            <span>Sem limite de tamanho — arquivos são analisados em fluxo contínuo sem travar a memória</span>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="dropzoneBrowseBtn">Escolher do Computador</button>
+        </div>
+
+        <!-- KPI Stats Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Arquivos Verificados</div>
+            <div class="kpi-value" id="kpiTotalScanned">0</div>
+            <div class="kpi-sub">Total registrado no histórico</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Ameaças Detectadas</div>
+            <div class="kpi-value text-danger" id="kpiTotalThreats">0</div>
+            <div class="kpi-sub">Malwares e arquivos suspeitos</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Na Quarentena</div>
+            <div class="kpi-value text-amber" id="kpiQuarantine">0</div>
+            <div class="kpi-sub">Isolados com criptografia XOR</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Assinaturas Ativas</div>
+            <div class="kpi-value text-cyan" id="kpiSignatures">0</div>
+            <div class="kpi-sub" id="kpiDfaInfo">DFA O(n) + Heurísticas</div>
+          </div>
+        </div>
+
+        <!-- Quick Actions & Recent Scans -->
+        <div class="split-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Verificação por Caminho Direto</h3>
+              <span class="hint-tag">Zero cópia • Ideal para arquivos &gt; 1 GB</span>
+            </div>
+            <p class="card-desc">Cole o caminho completo de qualquer arquivo ou pasta (ex: <code>C:\Users\...\arquivo.iso</code>) para ler direto do disco na velocidade máxima do SSD/NVMe.</p>
+            <div class="path-input-row">
+              <input type="text" id="directPathInput" class="input" placeholder="Ex: C:\Users\SeuUsuario\Downloads\setup.exe" />
+              <button class="btn btn-primary" id="scanDirectPathBtn">Analisar</button>
+            </div>
+            <div class="quick-chips">
+              <button class="chip" id="chipQuickScan">⚡ Verificação Rápida</button>
+              <button class="chip" id="chipLabScan">🧪 Analisar Pasta de Testes</button>
+              <button class="chip" id="chipGoLab">🔬 Criar Arquivo 256MB de Teste</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Últimas Verificações</h3>
+              <button class="link-btn" data-goto="history">Ver tudo →</button>
+            </div>
+            <div class="recent-list" id="dashRecentList">
+              <div class="empty-mini">Nenhuma verificação realizada ainda.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Realtime On-Access Guard -->
+        <div class="card rt-card">
+          <div class="card-header">
+            <h3>Proteção em Tempo Real (On-Access)</h3>
+            <span class="hint-tag" id="rtStatusBadge">Carregando...</span>
+          </div>
+          <p class="card-desc">Monitora as pastas abaixo e verifica automaticamente cada arquivo novo ou modificado. Ameaças detectadas são enviadas para a quarentena na hora.</p>
+          <div class="rt-toolbar">
+            <button class="btn btn-primary btn-sm" id="rtToggleBtn">Ativar</button>
+            <button class="btn btn-secondary btn-sm" id="rtAutoQuarantineBtn">Auto-quarentena: ON</button>
+            <button class="btn btn-ghost btn-sm" id="rtAddPathBtn">+ Pasta monitorada</button>
+          </div>
+          <div class="rt-paths" id="rtPathsList">
+            <div class="empty-mini">Carregando pastas monitoradas...</div>
+          </div>
+          <div class="rt-stats" id="rtStats">0 arquivos verificados • 0 ameaças bloqueadas</div>
+        </div>
+
+        <!-- Scheduled Automatic Protection -->
+        <div class="card rt-card">
+          <div class="card-header">
+            <h3>Verificação Automática Agendada</h3>
+            <span class="hint-tag" id="schedStatusBadge">Carregando...</span>
+          </div>
+          <p class="card-desc">Executa uma Verificação Rápida (Downloads, Desktop e Inicialização) por intervalo e na inicialização do servidor. Ameaças encontradas vão para a quarentena automaticamente.</p>
+          <div class="rt-toolbar">
+            <button class="btn btn-primary btn-sm" id="schedToggleBtn">Ativar</button>
+            <button class="btn btn-secondary btn-sm" id="schedStartupBtn">Na inicialização: ON</button>
+            <button class="btn btn-secondary btn-sm" id="schedAutoQBtn">Auto-quarentena: ON</button>
+            <select id="schedInterval" class="input input-sm" style="max-width:170px;" title="Intervalo entre verificações automáticas">
+              <option value="1">A cada 1 hora</option>
+              <option value="6">A cada 6 horas</option>
+              <option value="12">A cada 12 horas</option>
+              <option value="24">A cada 24 horas</option>
+              <option value="72">A cada 3 dias</option>
+              <option value="168">A cada 7 dias</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="schedRunNowBtn">Verificar agora</button>
+          </div>
+          <div class="rt-stats" id="schedStats">—</div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: SCANNER ===================== -->
+      <section class="view" id="view-scanner">
+        <!-- Live Telemetry Hero -->
+        <div class="scanner-panel" id="scannerPanel">
+          <div class="scanner-top">
+            <div class="scanner-ring-wrap">
+              <div class="radar-ring sm" id="scanRadar">
+                <svg class="progress-svg" viewBox="0 0 160 160">
+                  <circle class="ring-track" cx="80" cy="80" r="68"/>
+                  <circle class="ring-fill" id="scanRingFill" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="427.26"/>
+                </svg>
+                <div class="radar-sweep"></div>
+                <div class="radar-center">
+                  <div class="radar-pct" id="scanPct">0%</div>
+                  <div class="radar-mini" id="scanStateMini">OCIOSO</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scanner-meta">
+              <div class="scanner-head-row">
+                <div>
+                  <div class="phase-pill" id="scanPhasePill">Aguardando alvo para verificação</div>
+                  <h2 class="scanner-title" id="scanJobTitle">Nenhuma verificação ativa</h2>
+                </div>
+                <div class="scanner-controls">
+                  <button class="btn btn-secondary btn-sm hidden" id="pauseScanBtn">⏸ Pausar</button>
+                  <button class="btn btn-primary btn-sm hidden" id="resumeScanBtn">▶ Retomar</button>
+                  <button class="btn btn-danger btn-sm hidden" id="cancelScanBtn">✕ Cancelar</button>
+                  <button class="btn btn-primary btn-sm" id="scannerPickFileBtn">+ Arquivo</button>
+                  <button class="btn btn-secondary btn-sm" id="scannerPickFolderBtn">+ Pasta</button>
+                  <button class="btn btn-ghost btn-sm" id="scannerExplorerBtn">Explorar</button>
+                </div>
+              </div>
+
+              <!-- Current File Live Progress Bar -->
+              <div class="current-file-box" id="currentFileBox">
+                <div class="cf-row">
+                  <span class="cf-name" id="cfName">Selecione um arquivo, pasta ou arraste na área abaixo</span>
+                  <span class="cf-bytes" id="cfBytes">0 B / 0 B</span>
+                </div>
+                <div class="progress-bar-track">
+                  <div class="progress-bar-fill" id="cfProgressBar" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Telemetry Strip -->
+              <div class="telemetry-grid">
+                <div class="tele-item">
+                  <span class="tele-label">VELOCIDADE</span>
+                  <span class="tele-val text-cyan" id="teleSpeed">0 MB/s</span>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">DADOS LIDOS</span>
+                  <span class="tele-val" id="teleBytes">0 B</span>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">ARQUIVOS</span>
+                  <span class="tele-val" id="teleFiles">0 / 0</span>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">TEMPO / ETA</span>
+                  <span class="tele-val" id="teleTime">0s</span>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">LIMPOS</span>
+                  <span class="tele-val text-safe" id="teleClean">0</span>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">AMEAÇAS</span>
+                  <span class="tele-val text-danger" id="teleThreats">0</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Speed Sparkline Canvas -->
+            <div class="sparkline-card">
+              <div class="sparkline-header">
+                <span>Throughput (MB/s)</span>
+                <span class="text-cyan" id="sparkPeak">Pico: 0 MB/s</span>
+              </div>
+              <canvas id="speedChart" width="260" height="104"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Filter & Live Feed Table -->
+        <div class="card">
+          <div class="card-header">
+            <div class="filter-tabs" id="resultFilters">
+              <button class="filter-tab active" data-filter="all">Todos (<span id="cntAll">0</span>)</button>
+              <button class="filter-tab" data-filter="infected">Ameaças (<span id="cntInfected">0</span>)</button>
+              <button class="filter-tab" data-filter="suspicious">Suspeitos (<span id="cntSuspicious">0</span>)</button>
+              <button class="filter-tab" data-filter="clean">Limpos (<span id="cntClean">0</span>)</button>
+            </div>
+            <div class="search-box">
+              <input type="text" id="resultSearchInput" class="input input-sm" placeholder="Filtrar por nome ou assinatura..." />
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Arquivo</th>
+                  <th>Tam.</th>
+                  <th class="col-entropy">Entropia</th>
+                  <th>Risco</th>
+                  <th>Detecção / Tipo</th>
+                  <th class="col-speed">Veloc.</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="resultsTableBody">
+                <tr>
+                  <td colspan="8" class="empty-cell">Nenhum resultado nesta sessão. Inicie uma verificação acima.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: QUARANTINE ===================== -->
+      <section class="view" id="view-quarantine">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Cofre de Quarentena</h3>
+              <p class="card-desc">Arquivos isolados são neutralizados com codificação XOR reversível (.agq) para impedir qualquer execução acidental.</p>
+            </div>
+            <button class="btn btn-danger btn-sm" id="purgeQuarantineBtn">Esvaziar Cofre</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Arquivo</th>
+                  <th>Ameaça</th>
+                  <th>Caminho Original</th>
+                  <th>Tamanho</th>
+                  <th>Isolado em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="quarantineTableBody">
+                <tr><td colspan="6" class="empty-cell">A quarentena está vazia. Nenhuma ameaça isolada.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: HISTORY ===================== -->
+      <section class="view" id="view-history">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Histórico de Verificações</h3>
+              <p class="card-desc">Registro persistente de todas as análises realizadas, métricas de velocidade e ameaças encontradas.</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary btn-sm" id="exportHistoryBtn">Exportar JSON</button>
+              <button class="btn btn-ghost btn-sm" id="clearHistoryBtn">Limpar Histórico</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data / Hora</th>
+                  <th>Alvo</th>
+                  <th>Modo</th>
+                  <th>Arquivos</th>
+                  <th>Dados</th>
+                  <th>Velocidade Média</th>
+                  <th>Duração</th>
+                  <th>Resultado</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody">
+                <tr><td colspan="8" class="empty-cell">Nenhum histórico salvo ainda.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: RULES & TEST LAB ===================== -->
+      <section class="view" id="view-rules">
+        <!-- Safe Test Lab -->
+        <div class="card lab-card">
+          <div class="card-header">
+            <div>
+              <h3>🧪 Laboratório Seguro de Testes & Benchmark</h3>
+              <p class="card-desc">Gere amostras 100% inofensivas na pasta <code>test_samples/</code> para testar a detecção real e a velocidade em arquivos gigantes.</p>
+            </div>
+          </div>
+
+          <div class="lab-grid">
+            <div class="lab-item">
+              <div class="lab-title">EICAR Padrão Oficial</div>
+              <p>Arquivo padrão internacional de teste de antivírus (68 bytes). Valida assinatura exata e hash SHA-256.</p>
+              <button class="btn btn-primary btn-sm" data-lab="eicar">Gerar e Verificar</button>
+            </div>
+            <div class="lab-item">
+              <div class="lab-title">Script Heurístico Ofuscado</div>
+              <p>Texto simulado (.ps1) com padrões de AMSI bypass, DownloadString e payload Base64 para testar heurística.</p>
+              <button class="btn btn-primary btn-sm" data-lab="heuristic_script">Gerar e Verificar</button>
+            </div>
+            <div class="lab-item">
+              <div class="lab-title">Evasão FUD (XOR + Syscall)</div>
+              <p>PE simulado sem imports, com payload XOR cifrado + stub de syscall direta x64 para testar o motor anti-evasão.</p>
+              <button class="btn btn-primary btn-sm" data-lab="fud_evasion">Gerar e Verificar</button>
+            </div>
+            <div class="lab-item">
+              <div class="lab-title">Disfarce (.pdf.exe + MZ)</div>
+              <p>Testa detecção de extensão dupla e cabeçalho executável MZ disfarçado como documento.</p>
+              <button class="btn btn-primary btn-sm" data-lab="disguised">Gerar e Verificar</button>
+            </div>
+            <div class="lab-item highlight">
+              <div class="lab-title">Benchmark Arquivo Grande (256 MB)</div>
+              <p>Cria um arquivo binário de 256 MB com assinatura escondida no último KB para comprovar velocidade + 100% cobertura.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" data-lab="large_infected" data-size="256">256 MB (Ameaça no fim)</button>
+                <button class="btn btn-secondary btn-sm" data-lab="large_benchmark" data-size="512">512 MB (Limpo)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Rules Form + Signatures Table -->
+        <div class="split-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Adicionar Regra Personalizada</h3>
+            </div>
+            <form id="customRuleForm" class="rule-form">
+              <div class="form-row">
+                <label>Tipo de Regra</label>
+                <select id="ruleKind" class="input">
+                  <option value="signature">Assinatura de Texto / Padrão</option>
+                  <option value="hex">Sequência Hexadecimal (Bytes)</option>
+                  <option value="hexmask">Hexadecimal com Curingas (?? / 5? / ?A)</option>
+                  <option value="hash">Hash SHA-256 ou MD5</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Nome da Detecção</label>
+                <input type="text" id="ruleName" class="input" placeholder="Ex: Custom.Trojan.Teste" required />
+              </div>
+              <div class="form-row">
+                <label id="rulePatternLabel">Padrão / Sequência</label>
+                <input type="text" id="rulePattern" class="input" placeholder="Ex: MALICIOUS_MARKER_123" required />
+              </div>
+              <div class="form-row two-col">
+                <div>
+                  <label>Severidade</label>
+                  <select id="ruleSeverity" class="input">
+                    <option value="critical">Crítica (100 pts)</option>
+                    <option value="high" selected>Alta (75 pts)</option>
+                    <option value="medium">Média (45 pts)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Categoria</label>
+                  <input type="text" id="ruleCategory" class="input" value="Custom-Rule" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Compilar no Motor DFA</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Base de Assinaturas Compiladas</h3>
+              <span class="hint-tag" id="rulesCountTag">0 regras</span>
+            </div>
+            <div class="rules-list" id="rulesList"></div>
+          </div>
+        </div>
+
+        <!-- Threat-Intel Feeds & Packs -->
+        <div class="card rt-card">
+          <div class="card-header">
+            <h3>Feeds de Inteligência &amp; Packs</h3>
+            <span class="hint-tag" id="intelCountTag">0 packs</span>
+          </div>
+          <p class="card-desc">Puxa IOCs públicos (Feodo C2 sem chave, MalwareBazaar com <code>ABUSECH_AUTH_KEY</code>, feeds de <code>data/feeds.json</code>) para <code>data/threat_intel/</code> e recompila no motor. Suporta JSON, lista de hashes e YARA-lite com curingas hex.</p>
+          <div class="rt-toolbar">
+            <button class="btn btn-primary btn-sm" id="intelUpdateBtn">Atualizar feeds agora</button>
+            <button class="btn btn-secondary btn-sm" id="intelReloadBtn">Recarregar packs locais</button>
+          </div>
+          <div class="rt-stats" id="intelStatus">—</div>
+        </div>
+
+        <!-- No-admin Windows Integration -->
+        <div class="card rt-card">
+          <div class="card-header">
+            <h3>Integração com Windows (sem administrador)</h3>
+            <span class="hint-tag" id="winIntBadge">Carregando...</span>
+          </div>
+          <p class="card-desc">Adiciona "Verificar com AegisGuard" no menu de contexto do Explorer (arquivos e pastas) e inicia o servidor oculto no logon. Tudo em <code>HKCU</code>, reversível pelos botões.</p>
+          <div class="rt-toolbar">
+            <button class="btn btn-primary btn-sm" id="winCtxInstallBtn">Instalar menu de contexto</button>
+            <button class="btn btn-secondary btn-sm" id="winCtxUninstallBtn">Remover menu</button>
+            <button class="btn btn-primary btn-sm" id="winAutoInstallBtn">Ativar início automático</button>
+            <button class="btn btn-secondary btn-sm" id="winAutoUninstallBtn">Desativar início automático</button>
+          </div>
+          <div class="rt-stats" id="winIntStatus">—</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== MODAL: FILE EXPLORER ===================== -->
+  <div class="modal-backdrop hidden" id="explorerModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3>Explorador de Disco (Leitura Direta)</h3>
+          <p class="card-desc">Navegue por qualquer unidade ou pasta. Arquivos grandes são analisados direto do disco sem cópia.</p>
+        </div>
+        <button class="icon-close" id="closeExplorerBtn">✕</button>
+      </div>
+      <div class="explorer-toolbar">
+        <div class="drive-pills" id="explorerDrives"></div>
+        <div class="explorer-path-bar">
+          <button class="btn btn-ghost btn-sm" id="explorerUpBtn">↑ Subir</button>
+          <input type="text" id="explorerPathInput" class="input input-sm" />
+          <button class="btn btn-secondary btn-sm" id="explorerGoBtn">Ir</button>
+          <button class="btn btn-primary btn-sm" id="explorerScanCurrentBtn">Verificar Esta Pasta</button>
+        </div>
+      </div>
+      <div class="explorer-list" id="explorerList"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: FILE INSPECTOR ===================== -->
+  <div class="modal-backdrop hidden" id="inspectorModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <div id="inspBadgeWrap"></div>
+          <h3 id="inspTitle">Detalhes da Análise</h3>
+          <p class="card-desc mono" id="inspPath"></p>
+        </div>
+        <button class="icon-close" id="closeInspectorBtn">✕</button>
+      </div>
+      <div class="inspector-body" id="inspectorBody"></div>
+      <div class="modal-footer" id="inspectorFooter"></div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
