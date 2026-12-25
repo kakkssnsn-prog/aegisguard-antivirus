@@ -80,4 +80,4 @@ tests/                    verify_engine.js + verify_realtime.js
 
 ## Licença
 
-Sem licença definida — todos os direitos reservados ao autor até que uma licença seja adicionada.
+Distribuído sob a licença MIT — veja [LICENSE](LICENSE).
